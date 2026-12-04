@@ -1,0 +1,6 @@
+{
+  "name": "SGAJJ",
+  "description": "Sistema de Gestão da Associação de Jovens Juristas (AJJ) — Angola",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

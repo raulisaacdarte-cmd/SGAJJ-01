@@ -1,0 +1,895 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPresidenteToken() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'associacaodejovensjuristas@gmail.com' &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    function actorExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function actorData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function actorIsActive() {
+      return actorExists() && actorData().status == 'ATIVO';
+    }
+
+    function isPresidente() {
+      return isPresidenteToken() || (actorIsActive() && actorData().role == 'PRESIDENTE');
+    }
+
+    function isNationalLeader() {
+      return isPresidenteToken() || (
+        actorIsActive() &&
+        actorData().role in [
+          'PRESIDENTE',
+          'SECRETARIO_NACIONAL',
+          'DIRETOR_COMUNICACAO',
+          'DIRETOR_ETICA',
+          'DIRETOR_PLANEAMENTO',
+          'DIRETOR_FINANCAS'
+        ]
+      );
+    }
+
+    function isProvincialCoordinator(provinceId) {
+      return actorIsActive() &&
+        actorData().role == 'COORDENADOR_PROVINCIAL' &&
+        actorData().provinceId == provinceId;
+    }
+
+    function isProvincialLeader(provinceId) {
+      return actorIsActive() &&
+        actorData().provinceId == provinceId &&
+        actorData().role in [
+          'COORDENADOR_PROVINCIAL',
+          'SECRETARIO_PROVINCIAL',
+          'SEC_PROV_COMUNICACAO',
+          'SEC_PROV_ETICA',
+          'SEC_PROV_FINANCAS',
+          'SEC_PROV_PLANEAMENTO'
+        ];
+    }
+
+    function isApprovedMember() {
+      return isPresidenteToken() || (
+        actorIsActive() &&
+        actorData().role in [
+          'PRESIDENTE',
+          'SECRETARIO_NACIONAL',
+          'DIRETOR_COMUNICACAO',
+          'DIRETOR_ETICA',
+          'DIRETOR_PLANEAMENTO',
+          'DIRETOR_FINANCAS',
+          'COORDENADOR_PROVINCIAL',
+          'SECRETARIO_PROVINCIAL',
+          'SEC_PROV_COMUNICACAO',
+          'SEC_PROV_ETICA',
+          'SEC_PROV_FINANCAS',
+          'SEC_PROV_PLANEAMENTO',
+          'ASSOCIADO'
+        ]
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- VALIDATION HELPERS ---
+
+    function isValidProvince(data) {
+      return data.keys().hasAll(['code', 'name', 'activeMembersCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'name', 'coordinatorUid', 'coordinatorName', 'activeMembersCount', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 16 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+        isOptString(data, 'coordinatorUid', 128) &&
+        isOptString(data, 'coordinatorName', 120) &&
+        data.activeMembersCount is int && data.activeMembersCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'provinceId', 'provinceName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'fullName', 'email', 'phone', 'whatsapp', 'biNumber', 'birthDate',
+          'gender', 'provinceId', 'provinceName', 'municipality', 'address',
+          'academicDegree', 'legalArea', 'institution', 'photoUrl',
+          'role', 'roleTitle', 'memberNumber', 'category', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isOptString(data, 'phone', 40) &&
+        isOptString(data, 'whatsapp', 40) &&
+        isOptString(data, 'biNumber', 40) &&
+        isOptString(data, 'birthDate', 30) &&
+        isOptString(data, 'gender', 30) &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.provinceName is string && data.provinceName.size() >= 2 && data.provinceName.size() <= 64 &&
+        isOptString(data, 'municipality', 80) &&
+        isOptString(data, 'address', 240) &&
+        isOptString(data, 'academicDegree', 120) &&
+        isOptString(data, 'legalArea', 120) &&
+        isOptString(data, 'institution', 160) &&
+        isOptString(data, 'photoUrl', 500) &&
+        data.role in [
+          'PRESIDENTE', 'SECRETARIO_NACIONAL', 'DIRETOR_COMUNICACAO', 'DIRETOR_ETICA',
+          'DIRETOR_PLANEAMENTO', 'DIRETOR_FINANCAS',
+          'COORDENADOR_PROVINCIAL', 'SECRETARIO_PROVINCIAL', 'SEC_PROV_COMUNICACAO',
+          'SEC_PROV_ETICA', 'SEC_PROV_FINANCAS', 'SEC_PROV_PLANEAMENTO',
+          'ASSOCIADO', 'CANDIDATO'
+        ] &&
+        isOptString(data, 'roleTitle', 120) &&
+        isOptString(data, 'memberNumber', 40) &&
+        isOptString(data, 'category', 60) &&
+        data.status in ['PENDENTE', 'ATIVO', 'SUSPENSO', 'INATIVO'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'userId', 'applicationNumber', 'fullName', 'biNumber', 'email',
+          'whatsapp', 'provinceId', 'provinceName', 'acceptedStatutes', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'applicationNumber', 'fullName', 'birthDate', 'gender', 'biNumber',
+          'email', 'phone', 'whatsapp', 'provinceId', 'provinceName', 'municipality',
+          'address', 'academicDegree', 'legalArea', 'institution', 'photoUrl',
+          'documentsSummary', 'acceptedStatutes', 'status', 'reviewNotes', 'reviewedByUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.applicationNumber is string && data.applicationNumber.size() >= 4 && data.applicationNumber.size() <= 40 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isOptString(data, 'birthDate', 30) &&
+        isOptString(data, 'gender', 30) &&
+        data.biNumber is string && data.biNumber.size() >= 4 && data.biNumber.size() <= 40 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isOptString(data, 'phone', 40) &&
+        data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 40 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.provinceName is string && data.provinceName.size() >= 2 && data.provinceName.size() <= 64 &&
+        isOptString(data, 'municipality', 80) &&
+        isOptString(data, 'address', 240) &&
+        isOptString(data, 'academicDegree', 120) &&
+        isOptString(data, 'legalArea', 120) &&
+        isOptString(data, 'institution', 160) &&
+        isOptString(data, 'photoUrl', 500) &&
+        isOptString(data, 'documentsSummary', 500) &&
+        data.acceptedStatutes is bool &&
+        data.status in ['PENDENTE', 'EM_ANALISE', 'CORRECAO_SOLICITADA', 'APROVADA', 'REJEITADA'] &&
+        isOptString(data, 'reviewNotes', 500) &&
+        isOptString(data, 'reviewedByUid', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'category', 'roleCode', 'roleTitle', 'provinceId', 'nomineeUid',
+          'nomineeName', 'appointedByUid', 'startDate', 'decreeNumber',
+          'termNumber', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'category', 'roleCode', 'roleTitle', 'provinceId', 'provinceName',
+          'nomineeUid', 'nomineeName', 'appointedByUid', 'appointedByName',
+          'startDate', 'decreeNumber', 'termNumber', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.category in ['DIRECAO_CENTRAL', 'COORDENADOR_PROVINCIAL', 'EQUIPA_PROVINCIAL'] &&
+        data.roleCode is string && data.roleCode.size() >= 2 && data.roleCode.size() <= 60 &&
+        data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 120 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        isOptString(data, 'provinceName', 64) &&
+        data.nomineeUid is string && data.nomineeUid.size() >= 1 && data.nomineeUid.size() <= 128 &&
+        data.nomineeName is string && data.nomineeName.size() >= 2 && data.nomineeName.size() <= 120 &&
+        data.appointedByUid is string && data.appointedByUid.size() >= 1 && data.appointedByUid.size() <= 128 &&
+        isOptString(data, 'appointedByName', 120) &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 30 &&
+        data.decreeNumber is string && data.decreeNumber.size() >= 3 && data.decreeNumber.size() <= 60 &&
+        data.termNumber is string && data.termNumber.size() >= 3 && data.termNumber.size() <= 60 &&
+        data.status in ['ATIVA', 'REVOGADA', 'CONCLUIDA'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemberCard(data) {
+      return data.keys().hasAll([
+          'userId', 'memberNumber', 'fullName', 'provinceId', 'provinceName',
+          'category', 'status', 'validationCode', 'issuedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'memberNumber', 'fullName', 'provinceId', 'provinceName',
+          'category', 'status', 'validationCode', 'photoUrl', 'issuedDate',
+          'expiresDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.memberNumber is string && data.memberNumber.size() >= 3 && data.memberNumber.size() <= 40 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.provinceName is string && data.provinceName.size() >= 2 && data.provinceName.size() <= 64 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.status in ['ATIVO', 'SUSPENSO', 'EXPIRADO', 'CANCELADO'] &&
+        data.validationCode is string && data.validationCode.size() >= 4 && data.validationCode.size() <= 64 &&
+        isOptString(data, 'photoUrl', 500) &&
+        data.issuedDate is string && data.issuedDate.size() >= 4 && data.issuedDate.size() <= 30 &&
+        isOptString(data, 'expiresDate', 30) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll([
+          'docType', 'scope', 'provinceId', 'documentNumber', 'validationCode',
+          'title', 'body', 'issuerUid', 'issuerName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'docType', 'scope', 'provinceId', 'targetUid', 'documentNumber', 'validationCode',
+          'title', 'body', 'issuerUid', 'issuerName', 'issuerRole',
+          'attachmentName', 'attachmentMimeType', 'createdAt', 'updatedAt'
+        ]) &&
+        data.docType is string && data.docType.size() >= 2 && data.docType.size() <= 60 &&
+        data.scope in ['NACIONAL', 'PROVINCIAL', 'PESSOAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        isOptString(data, 'targetUid', 128) &&
+        data.documentNumber is string && data.documentNumber.size() >= 3 && data.documentNumber.size() <= 60 &&
+        data.validationCode is string && data.validationCode.size() >= 4 && data.validationCode.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 8000 &&
+        data.issuerUid is string && data.issuerUid.size() >= 1 && data.issuerUid.size() <= 128 &&
+        data.issuerName is string && data.issuerName.size() >= 2 && data.issuerName.size() <= 120 &&
+        isOptString(data, 'issuerRole', 120) &&
+        isOptString(data, 'attachmentName', 200) &&
+        isOptString(data, 'attachmentMimeType', 100) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'category', 'scope', 'provinceId', 'title', 'body', 'authorUid',
+          'authorName', 'published', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'category', 'scope', 'provinceId', 'provinceName', 'title', 'summary', 'body',
+          'authorUid', 'authorName', 'mediaLabel', 'published', 'likesCount',
+          'commentsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.scope in ['NACIONAL', 'PROVINCIAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        isOptString(data, 'provinceName', 64) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        isOptString(data, 'summary', 400) &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 10000 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        isOptString(data, 'mediaLabel', 200) &&
+        data.published is bool &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.commentsCount is int && data.commentsCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'provinceId', 'text', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['authorUid', 'authorName', 'provinceId', 'text', 'moderationStatus', 'reportedBy', 'createdAt', 'updatedAt']) &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.moderationStatus in ['VISIVEL', 'DENUNCIADO', 'OCULTO'] &&
+        isOptString(data, 'reportedBy', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatGroup(data) {
+      return data.keys().hasAll(['name', 'scope', 'provinceId', 'memberUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'scope', 'provinceId', 'description', 'memberUids', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.scope in ['NACIONAL', 'PROVINCIAL', 'DIRECAO_CENTRAL', 'COORDENADORES'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        isOptString(data, 'description', 300) &&
+        data.memberUids is list && data.memberUids.size() <= 100 &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'provinceId', 'text', 'moderationStatus', 'reportedCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'provinceId', 'text', 'attachmentName', 'moderationStatus', 'reportedCount', 'createdAt', 'updatedAt']) &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 120 &&
+        isOptString(data, 'senderRole', 80) &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        isOptString(data, 'attachmentName', 200) &&
+        data.moderationStatus in ['VISIVEL', 'DENUNCIADO', 'OCULTO'] &&
+        data.reportedCount is int && data.reportedCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunication(data) {
+      return data.keys().hasAll(['scope', 'provinceId', 'type', 'title', 'body', 'senderUid', 'senderName', 'whatsappStatus', 'readCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scope', 'provinceId', 'type', 'title', 'body', 'senderUid', 'senderName', 'whatsappChannel', 'whatsappStatus', 'readCount', 'createdAt', 'updatedAt']) &&
+        data.scope in ['NACIONAL', 'PROVINCIAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.type is string && data.type.size() >= 2 && data.type.size() <= 60 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 5000 &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 120 &&
+        isOptString(data, 'whatsappChannel', 60) &&
+        data.whatsappStatus in ['NAO_ENVIADO', 'ENCAMINHADO_APP', 'CONFIRMADO_API', 'CONFIGURACAO_PENDENTE', 'FALHA'] &&
+        data.readCount is int && data.readCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeeting(data) {
+      return data.keys().hasAll(['scope', 'provinceId', 'title', 'agenda', 'dateTimeText', 'locationOrLink', 'organizerUid', 'organizerName', 'status', 'confirmedCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scope', 'provinceId', 'title', 'agenda', 'dateTimeText', 'locationOrLink', 'organizerUid', 'organizerName', 'minutesText', 'status', 'confirmedCount', 'createdAt', 'updatedAt']) &&
+        data.scope in ['NACIONAL', 'PROVINCIAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.agenda is string && data.agenda.size() >= 2 && data.agenda.size() <= 3000 &&
+        data.dateTimeText is string && data.dateTimeText.size() >= 4 && data.dateTimeText.size() <= 80 &&
+        data.locationOrLink is string && data.locationOrLink.size() >= 2 && data.locationOrLink.size() <= 300 &&
+        data.organizerUid is string && data.organizerUid.size() >= 1 && data.organizerUid.size() <= 128 &&
+        data.organizerName is string && data.organizerName.size() >= 2 && data.organizerName.size() <= 120 &&
+        isOptString(data, 'minutesText', 6000) &&
+        data.status in ['AGENDADA', 'REALIZADA', 'CANCELADA'] &&
+        data.confirmedCount is int && data.confirmedCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['userId', 'memberName', 'provinceId', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'memberName', 'provinceId', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 120 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.status in ['CONFIRMADA', 'PRESENTE', 'AUSENTE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFinancialRecord(data) {
+      return data.keys().hasAll(['scope', 'provinceId', 'type', 'category', 'description', 'amountKz', 'recordedByUid', 'recordedByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scope', 'provinceId', 'type', 'category', 'description', 'amountKz', 'referenceDoc', 'memberUid', 'recordedByUid', 'recordedByName', 'createdAt', 'updatedAt']) &&
+        data.scope in ['NACIONAL', 'PROVINCIAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.type in ['RECEITA', 'DESPESA', 'QUOTA'] &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 500 &&
+        (data.amountKz is int || data.amountKz is float) && data.amountKz > 0 &&
+        isOptString(data, 'referenceDoc', 120) &&
+        isOptString(data, 'memberUid', 128) &&
+        data.recordedByUid is string && data.recordedByUid.size() >= 1 && data.recordedByUid.size() <= 128 &&
+        data.recordedByName is string && data.recordedByName.size() >= 2 && data.recordedByName.size() <= 120 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEthicalCase(data) {
+      return data.keys().hasAll(['scope', 'provinceId', 'caseNumber', 'title', 'description', 'confidentiality', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scope', 'provinceId', 'caseNumber', 'title', 'description', 'subjectName', 'confidentiality', 'status', 'opinionText', 'decisionText', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.scope in ['NACIONAL', 'PROVINCIAL'] &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.caseNumber is string && data.caseNumber.size() >= 3 && data.caseNumber.size() <= 60 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 4000 &&
+        isOptString(data, 'subjectName', 120) &&
+        data.confidentiality in ['RESTRITO', 'CONFIDENCIAL'] &&
+        data.status in ['ABERTO', 'EM_ANALISE', 'PARECER_EMITIDO', 'DECISAO_FINAL', 'ARQUIVADO'] &&
+        isOptString(data, 'opinionText', 4000) &&
+        isOptString(data, 'decisionText', 4000) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'provinceId', 'title', 'message', 'category', 'readStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'provinceId', 'title', 'message', 'category', 'readStatus', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 1000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.readStatus is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'targetCollection', 'targetId', 'provinceId', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'targetCollection', 'targetId', 'provinceId', 'details', 'createdAt']) &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120 &&
+        data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 60 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+        data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 60 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.provinceId is string && data.provinceId.size() >= 2 && data.provinceId.size() <= 64 &&
+        data.details is string && data.details.size() >= 2 && data.details.size() <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['motto', 'statutesVersion', 'monthlyQuotaKz', 'whatsappApiEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['motto', 'statutesVersion', 'monthlyQuotaKz', 'whatsappBusinessNumber', 'whatsappApiEnabled', 'officialAppUrl', 'updatedAt']) &&
+        data.motto is string && data.motto.size() >= 2 && data.motto.size() <= 200 &&
+        data.statutesVersion is string && data.statutesVersion.size() >= 1 && data.statutesVersion.size() <= 40 &&
+        (data.monthlyQuotaKz is int || data.monthlyQuotaKz is float) && data.monthlyQuotaKz >= 0 &&
+        isOptString(data, 'whatsappBusinessNumber', 40) &&
+        data.whatsappApiEnabled is bool &&
+        isOptString(data, 'officialAppUrl', 300) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /provinces/{provinceId} {
+      allow get: if isSignedIn() && isValidId(provinceId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(provinceId) && isValidProvince(incoming()) &&
+        (isPresidente() || !exists(/databases/$(database)/documents/provinces/$(provinceId)));
+      allow update: if isSignedIn() && isValidId(provinceId) && isValidProvince(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (isPresidente() || isProvincialCoordinator(provinceId));
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        isValidUser(incoming()) && (
+          (isPresidenteToken() && incoming().role == 'PRESIDENTE' && incoming().status == 'ATIVO') ||
+          (incoming().role == 'CANDIDATO' && incoming().status == 'PENDENTE')
+        );
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isPresidente() ||
+          (
+            isProvincialCoordinator(existing().provinceId) &&
+            incoming().provinceId == existing().provinceId &&
+            existing().role in ['CANDIDATO', 'ASSOCIADO', 'SECRETARIO_PROVINCIAL', 'SEC_PROV_COMUNICACAO', 'SEC_PROV_ETICA', 'SEC_PROV_FINANCAS', 'SEC_PROV_PLANEAMENTO'] &&
+            incoming().role in ['ASSOCIADO', 'SECRETARIO_PROVINCIAL', 'SEC_PROV_COMUNICACAO', 'SEC_PROV_ETICA', 'SEC_PROV_FINANCAS', 'SEC_PROV_PLANEAMENTO'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'roleTitle', 'status', 'category', 'memberNumber', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'whatsapp', 'municipality', 'address',
+              'academicDegree', 'legalArea', 'institution', 'photoUrl', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isPresidente() && isValidId(userId) && request.auth.uid != userId;
+    }
+
+    match /applications/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (
+        resource.data.userId == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(appId) &&
+        isValidApplication(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDENTE' &&
+        incoming().acceptedStatutes == true &&
+        exists(/databases/$(database)/documents/provinces/$(incoming().provinceId));
+      allow update: if isSignedIn() && isValidId(appId) &&
+        isValidApplication(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          (
+            (isPresidente() || isNationalLeader() || isProvincialCoordinator(existing().provinceId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNotes', 'reviewedByUid', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'CORRECAO_SOLICITADA' &&
+            incoming().status == 'PENDENTE' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'birthDate', 'gender', 'biNumber', 'phone', 'whatsapp',
+              'municipality', 'address', 'academicDegree', 'legalArea', 'institution',
+              'photoUrl', 'documentsSummary', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isPresidente() && isValidId(appId);
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (
+        resource.data.nomineeUid == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.nomineeUid == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().appointedByUid == request.auth.uid && (
+          (incoming().category in ['DIRECAO_CENTRAL', 'COORDENADOR_PROVINCIAL'] && isPresidente()) ||
+          (incoming().category == 'EQUIPA_PROVINCIAL' && (isPresidente() || isProvincialCoordinator(incoming().provinceId)))
+        );
+      allow update: if isPresidente() && isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isPresidente() && isValidId(appointmentId);
+    }
+
+    match /member_cards/{cardId} {
+      allow get: if isSignedIn() && isValidId(cardId);
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId) ||
+        request.query.limit <= 1
+      );
+      allow create: if isSignedIn() && isValidId(cardId) &&
+        isValidMemberCard(incoming()) &&
+        (isPresidente() || isNationalLeader() || isProvincialCoordinator(incoming().provinceId));
+      allow update: if isSignedIn() && isValidId(cardId) &&
+        isValidMemberCard(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (isPresidente() || isNationalLeader() || isProvincialCoordinator(existing().provinceId));
+      allow delete: if isPresidente() && isValidId(cardId);
+    }
+
+    match /documents/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && (isProvincialLeader(resource.data.provinceId) || (isApprovedMember() && actorData().provinceId == resource.data.provinceId))) ||
+        resource.data.targetUid == request.auth.uid ||
+        resource.data.issuerUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && (isProvincialLeader(resource.data.provinceId) || (isApprovedMember() && actorData().provinceId == resource.data.provinceId))) ||
+        resource.data.targetUid == request.auth.uid ||
+        resource.data.issuerUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(docId) &&
+        isValidDocument(incoming()) &&
+        incoming().issuerUid == request.auth.uid && (
+          isNationalLeader() ||
+          (incoming().scope == 'PROVINCIAL' && isProvincialLeader(incoming().provinceId)) ||
+          (incoming().scope == 'PESSOAL' && incoming().targetUid == request.auth.uid)
+        );
+      allow update: if isSignedIn() && isValidId(docId) &&
+        isValidDocument(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (isNationalLeader() || (existing().scope == 'PROVINCIAL' && isProvincialCoordinator(existing().provinceId)));
+      allow delete: if isPresidente() && isValidId(docId);
+    }
+
+    match /articles/{articleId} {
+      allow get: if isSignedIn() && isValidId(articleId) && (
+        resource.data.published == true ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.published == true ||
+        isNationalLeader() ||
+        isProvincialLeader(resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        (isNationalLeader() || isProvincialLeader(incoming().provinceId));
+      allow update: if isSignedIn() && isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isNationalLeader() ||
+          isProvincialLeader(existing().provinceId) ||
+          (isApprovedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(articleId) && (isPresidente() || isNationalLeader());
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(commentId) &&
+          isValidComment(incoming()) &&
+          incoming().authorUid == request.auth.uid;
+        allow update: if isSignedIn() && isValidId(commentId) &&
+          isValidComment(incoming()) &&
+          incoming().createdAt == existing().createdAt && (
+            isNationalLeader() ||
+            isProvincialLeader(existing().provinceId) ||
+            (isApprovedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'reportedBy', 'updatedAt']))
+          );
+        allow delete: if isSignedIn() && isValidId(commentId) &&
+          (isNationalLeader() || resource.data.authorUid == request.auth.uid);
+      }
+    }
+
+    match /chat_groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId) ||
+        (resource.data.scope == 'COORDENADORES' && isProvincialLeader(actorData().provinceId)) ||
+        request.auth.uid in resource.data.memberUids
+      );
+      allow list: if isSignedIn() && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId) ||
+        (resource.data.scope == 'COORDENADORES' && isProvincialLeader(actorData().provinceId)) ||
+        request.auth.uid in resource.data.memberUids
+      );
+      allow create: if isSignedIn() && isValidId(groupId) &&
+        isValidChatGroup(incoming()) &&
+        (isNationalLeader() || (incoming().scope == 'PROVINCIAL' && isProvincialLeader(incoming().provinceId)));
+      allow update: if isSignedIn() && isValidId(groupId) &&
+        isValidChatGroup(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (isNationalLeader() || isProvincialLeader(existing().provinceId));
+      allow delete: if isPresidente() && isValidId(groupId);
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && isApprovedMember();
+        allow create: if isSignedIn() && isValidId(messageId) &&
+          isApprovedMember() &&
+          isValidChatMessage(incoming()) &&
+          incoming().senderUid == request.auth.uid;
+        allow update: if isSignedIn() && isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().createdAt == existing().createdAt && (
+            isNationalLeader() ||
+            (isApprovedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'reportedCount', 'updatedAt']))
+          );
+        allow delete: if isSignedIn() && isValidId(messageId) &&
+          (isNationalLeader() || resource.data.senderUid == request.auth.uid);
+      }
+    }
+
+    match /communications/{commId} {
+      allow get: if isSignedIn() && isValidId(commId) && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(commId) &&
+        isValidCommunication(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        (isNationalLeader() || (incoming().scope == 'PROVINCIAL' && isProvincialLeader(incoming().provinceId)));
+      allow update: if isSignedIn() && isValidId(commId) &&
+        isValidCommunication(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isNationalLeader() ||
+          isProvincialLeader(existing().provinceId) ||
+          (isApprovedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['readCount', 'updatedAt']))
+        );
+      allow delete: if isPresidente() && isValidId(commId);
+    }
+
+    match /meetings/{meetingId} {
+      allow get: if isSignedIn() && isValidId(meetingId) && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId)
+      );
+      allow list: if isSignedIn() && (
+        isNationalLeader() ||
+        (resource.data.scope == 'NACIONAL' && isApprovedMember()) ||
+        (resource.data.scope == 'PROVINCIAL' && actorIsActive() && actorData().provinceId == resource.data.provinceId)
+      );
+      allow create: if isSignedIn() && isValidId(meetingId) &&
+        isValidMeeting(incoming()) &&
+        incoming().organizerUid == request.auth.uid &&
+        (isNationalLeader() || (incoming().scope == 'PROVINCIAL' && isProvincialLeader(incoming().provinceId)));
+      allow update: if isSignedIn() && isValidId(meetingId) &&
+        isValidMeeting(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isNationalLeader() ||
+          isProvincialLeader(existing().provinceId) ||
+          (isApprovedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['confirmedCount', 'updatedAt']))
+        );
+      allow delete: if isPresidente() && isValidId(meetingId);
+
+      match /attendance/{uid} {
+        allow get: if isSignedIn() && isValidId(uid) &&
+          (request.auth.uid == uid || isNationalLeader() || isProvincialLeader(resource.data.provinceId));
+        allow list: if isSignedIn() &&
+          (resource.data.userId == request.auth.uid || isNationalLeader() || isProvincialLeader(resource.data.provinceId));
+        allow create, update: if isSignedIn() && isValidId(uid) &&
+          request.auth.uid == uid &&
+          incoming().userId == request.auth.uid &&
+          isValidAttendance(incoming());
+        allow delete: if isPresidente() && isValidId(uid);
+      }
+    }
+
+    match /financial_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role == 'DIRETOR_FINANCAS') ||
+        (resource.data.scope == 'PROVINCIAL' && (
+          isProvincialCoordinator(resource.data.provinceId) ||
+          (actorIsActive() && actorData().provinceId == resource.data.provinceId && actorData().role == 'SEC_PROV_FINANCAS')
+        ))
+      );
+      allow list: if isSignedIn() && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role == 'DIRETOR_FINANCAS') ||
+        (resource.data.scope == 'PROVINCIAL' && (
+          isProvincialCoordinator(resource.data.provinceId) ||
+          (actorIsActive() && actorData().provinceId == resource.data.provinceId && actorData().role == 'SEC_PROV_FINANCAS')
+        ))
+      );
+      allow create: if isSignedIn() && isValidId(recordId) &&
+        isValidFinancialRecord(incoming()) &&
+        incoming().recordedByUid == request.auth.uid && (
+          isPresidente() ||
+          (actorIsActive() && actorData().role == 'DIRETOR_FINANCAS') ||
+          (incoming().scope == 'PROVINCIAL' && (
+            isProvincialCoordinator(incoming().provinceId) ||
+            (actorIsActive() && actorData().provinceId == incoming().provinceId && actorData().role == 'SEC_PROV_FINANCAS')
+          ))
+        );
+      allow update: if isSignedIn() && isValidId(recordId) &&
+        isValidFinancialRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (isPresidente() || (actorIsActive() && actorData().role == 'DIRETOR_FINANCAS'));
+      allow delete: if isPresidente() && isValidId(recordId);
+    }
+
+    match /ethical_cases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role == 'DIRETOR_ETICA') ||
+        (resource.data.scope == 'PROVINCIAL' && (
+          isProvincialCoordinator(resource.data.provinceId) ||
+          (actorIsActive() && actorData().provinceId == resource.data.provinceId && actorData().role == 'SEC_PROV_ETICA')
+        ))
+      );
+      allow list: if isSignedIn() && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role == 'DIRETOR_ETICA') ||
+        (resource.data.scope == 'PROVINCIAL' && (
+          isProvincialCoordinator(resource.data.provinceId) ||
+          (actorIsActive() && actorData().provinceId == resource.data.provinceId && actorData().role == 'SEC_PROV_ETICA')
+        ))
+      );
+      allow create: if isSignedIn() && isValidId(caseId) &&
+        isValidEthicalCase(incoming()) &&
+        incoming().createdByUid == request.auth.uid && (
+          isPresidente() ||
+          (actorIsActive() && actorData().role == 'DIRETOR_ETICA') ||
+          (incoming().scope == 'PROVINCIAL' && (
+            isProvincialCoordinator(incoming().provinceId) ||
+            (actorIsActive() && actorData().provinceId == incoming().provinceId && actorData().role == 'SEC_PROV_ETICA')
+          ))
+        );
+      allow update: if isSignedIn() && isValidId(caseId) &&
+        isValidEthicalCase(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isPresidente() ||
+          (actorIsActive() && actorData().role == 'DIRETOR_ETICA') ||
+          (existing().scope == 'PROVINCIAL' && (
+            isProvincialCoordinator(existing().provinceId) ||
+            (actorIsActive() && actorData().provinceId == existing().provinceId && actorData().role == 'SEC_PROV_ETICA')
+          ))
+        );
+      allow delete: if isPresidente() && isValidId(caseId);
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) &&
+        (resource.data.userId == request.auth.uid || isNationalLeader());
+      allow list: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isNationalLeader());
+      allow create: if isSignedIn() && isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        (incoming().userId == request.auth.uid || isNationalLeader() || isProvincialLeader(incoming().provinceId));
+      allow update: if isSignedIn() && isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['readStatus', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(notifId) &&
+        (resource.data.userId == request.auth.uid || isPresidente());
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role in ['DIRETOR_ETICA', 'SECRETARIO_NACIONAL'])
+      );
+      allow list: if isSignedIn() && (
+        isPresidente() ||
+        (actorIsActive() && actorData().role in ['DIRETOR_ETICA', 'SECRETARIO_NACIONAL'])
+      );
+      allow create: if isSignedIn() && isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isPresidente() && isValidId(settingId) && isValidSetting(incoming());
+      allow delete: if false;
+    }
+  }
+}

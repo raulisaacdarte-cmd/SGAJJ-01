@@ -1,0 +1,439 @@
+{
+  "entities": {
+    "Province": {
+      "title": "Province",
+      "description": "Official province of Angola within AJJ territorial structure (21 provinces).",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "coordinatorUid": { "type": "string" },
+        "coordinatorName": { "type": "string" },
+        "activeMembersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "activeMembersCount", "createdAt", "updatedAt"]
+    },
+    "UserMember": {
+      "title": "UserMember",
+      "description": "AJJ member, candidate, or national/provincial officer profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "biNumber": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "gender": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "provinceName": { "type": "string" },
+        "municipality": { "type": "string" },
+        "address": { "type": "string" },
+        "academicDegree": { "type": "string" },
+        "legalArea": { "type": "string" },
+        "institution": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "memberNumber": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "provinceId", "provinceName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Membership application submitted to AJJ.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "applicationNumber": { "type": "string" },
+        "fullName": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "gender": { "type": "string" },
+        "biNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "provinceName": { "type": "string" },
+        "municipality": { "type": "string" },
+        "address": { "type": "string" },
+        "academicDegree": { "type": "string" },
+        "legalArea": { "type": "string" },
+        "institution": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "documentsSummary": { "type": "string" },
+        "acceptedStatutes": { "type": "boolean" },
+        "status": { "type": "string" },
+        "reviewNotes": { "type": "string" },
+        "reviewedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicationNumber", "fullName", "biNumber", "email", "whatsapp", "provinceId", "provinceName", "acceptedStatutes", "status", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Formal appointment record for Direção Central, Coordenadores Provinciais, or Equipa Provincial.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "roleCode": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "provinceName": { "type": "string" },
+        "nomineeUid": { "type": "string" },
+        "nomineeName": { "type": "string" },
+        "appointedByUid": { "type": "string" },
+        "appointedByName": { "type": "string" },
+        "startDate": { "type": "string" },
+        "decreeNumber": { "type": "string" },
+        "termNumber": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "roleCode", "roleTitle", "provinceId", "nomineeUid", "nomineeName", "appointedByUid", "startDate", "decreeNumber", "termNumber", "status", "createdAt", "updatedAt"]
+    },
+    "MemberCard": {
+      "title": "MemberCard",
+      "description": "Digital member card with QR verification code (non-PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memberNumber": { "type": "string" },
+        "fullName": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "provinceName": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "validationCode": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "issuedDate": { "type": "string" },
+        "expiresDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "memberNumber", "fullName", "provinceId", "provinceName", "category", "status", "validationCode", "issuedDate", "createdAt", "updatedAt"]
+    },
+    "InstitutionalDocument": {
+      "title": "InstitutionalDocument",
+      "description": "Official institutional documents and digital archive entries.",
+      "type": "object",
+      "properties": {
+        "docType": { "type": "string" },
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "documentNumber": { "type": "string" },
+        "validationCode": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "issuerUid": { "type": "string" },
+        "issuerName": { "type": "string" },
+        "issuerRole": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "attachmentMimeType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docType", "scope", "provinceId", "documentNumber", "validationCode", "title", "body", "issuerUid", "issuerName", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "A Voz Jurídica news, legal articles, official notices, and events.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "provinceName": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "body": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "mediaLabel": { "type": "string" },
+        "published": { "type": "boolean" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "scope", "provinceId", "title", "body", "authorUid", "authorName", "published", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "ArticleComment": {
+      "title": "ArticleComment",
+      "description": "Comment on A Voz Jurídica publication.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "text": { "type": "string" },
+        "moderationStatus": { "type": "string" },
+        "reportedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "provinceId", "text", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "ChatGroup": {
+      "title": "ChatGroup",
+      "description": "Chat room for national, provincial, or administrative members.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "description": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "scope", "provinceId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a chat group.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "text": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "moderationStatus": { "type": "string" },
+        "reportedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "provinceId", "text", "moderationStatus", "reportedCount", "createdAt", "updatedAt"]
+    },
+    "Communication": {
+      "title": "Communication",
+      "description": "Institutional notice, announcement, or WhatsApp dispatch record.",
+      "type": "object",
+      "properties": {
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "whatsappChannel": { "type": "string" },
+        "whatsappStatus": { "type": "string" },
+        "readCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scope", "provinceId", "type", "title", "body", "senderUid", "senderName", "whatsappStatus", "readCount", "createdAt", "updatedAt"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "National or provincial meeting and convocation.",
+      "type": "object",
+      "properties": {
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "title": { "type": "string" },
+        "agenda": { "type": "string" },
+        "dateTimeText": { "type": "string" },
+        "locationOrLink": { "type": "string" },
+        "organizerUid": { "type": "string" },
+        "organizerName": { "type": "string" },
+        "minutesText": { "type": "string" },
+        "status": { "type": "string" },
+        "confirmedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scope", "provinceId", "title", "agenda", "dateTimeText", "locationOrLink", "organizerUid", "organizerName", "status", "confirmedCount", "createdAt", "updatedAt"]
+    },
+    "MeetingAttendance": {
+      "title": "MeetingAttendance",
+      "description": "Member attendance confirmation for a meeting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "memberName", "provinceId", "status", "createdAt", "updatedAt"]
+    },
+    "FinancialRecord": {
+      "title": "FinancialRecord",
+      "description": "Financial ledger record (revenues, expenses, quotas in AOA).",
+      "type": "object",
+      "properties": {
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "type": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "amountKz": { "type": "number" },
+        "referenceDoc": { "type": "string" },
+        "memberUid": { "type": "string" },
+        "recordedByUid": { "type": "string" },
+        "recordedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scope", "provinceId", "type", "category", "description", "amountKz", "recordedByUid", "recordedByName", "createdAt", "updatedAt"]
+    },
+    "EthicalCase": {
+      "title": "EthicalCase",
+      "description": "Ethical and administrative oversight case.",
+      "type": "object",
+      "properties": {
+        "scope": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "caseNumber": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "confidentiality": { "type": "string" },
+        "status": { "type": "string" },
+        "opinionText": { "type": "string" },
+        "decisionText": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scope", "provinceId", "caseNumber", "title", "description", "confidentiality", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app institutional notification for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string" },
+        "readStatus": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "provinceId", "title", "message", "category", "readStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail record.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetCollection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "provinceId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetCollection", "targetId", "provinceId", "details", "createdAt"]
+    },
+    "InstitutionalSetting": {
+      "title": "InstitutionalSetting",
+      "description": "General institutional configuration.",
+      "type": "object",
+      "properties": {
+        "motto": { "type": "string" },
+        "statutesVersion": { "type": "string" },
+        "monthlyQuotaKz": { "type": "number" },
+        "whatsappBusinessNumber": { "type": "string" },
+        "whatsappApiEnabled": { "type": "boolean" },
+        "officialAppUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["motto", "statutesVersion", "monthlyQuotaKz", "whatsappApiEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/provinces/{provinceId}": {
+      "schema": { "$ref": "#/entities/Province" },
+      "description": "The 21 official provinces of Angola."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserMember" },
+      "description": "User and associate records with institutional role and province scoping."
+    },
+    "/applications/{appId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Membership applications."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Central and provincial appointments."
+    },
+    "/member_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/MemberCard" },
+      "description": "Digital associate cards and QR validation metadata."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/InstitutionalDocument" },
+      "description": "Generated and archived institutional documents."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "A Voz Jurídica publications."
+    },
+    "/articles/{articleId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ArticleComment" },
+      "description": "Comments on A Voz Jurídica publications."
+    },
+    "/chat_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/ChatGroup" },
+      "description": "Associates chat groups."
+    },
+    "/chat_groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside chat groups."
+    },
+    "/communications/{commId}": {
+      "schema": { "$ref": "#/entities/Communication" },
+      "description": "Official communications and WhatsApp dispatches."
+    },
+    "/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/Meeting" },
+      "description": "National and provincial meetings."
+    },
+    "/meetings/{meetingId}/attendance/{uid}": {
+      "schema": { "$ref": "#/entities/MeetingAttendance" },
+      "description": "Meeting attendance confirmations."
+    },
+    "/financial_records/{recordId}": {
+      "schema": { "$ref": "#/entities/FinancialRecord" },
+      "description": "Financial ledger records."
+    },
+    "/ethical_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/EthicalCase" },
+      "description": "Ethical and disciplinary oversight cases."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User notifications."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative audit logs."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/InstitutionalSetting" },
+      "description": "Institutional general settings."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ajj_navy">#FF0A172E</color>
+    <color name="ajj_navy_secondary">#FF24354F</color>
+    <color name="ajj_gold">#FFAC8A36</color>
+    <color name="ajj_gold_soft">#FFC6AF72</color>
+    <color name="ajj_white">#FFFEFEFD</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
